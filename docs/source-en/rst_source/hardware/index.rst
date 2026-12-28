@@ -55,7 +55,9 @@ Ultrafast for Lento on eight A800 GPUs
 
 The optional ``ultrafast`` backend runs a fixed two-camera LIBERO workload.
 It uses BF16, TP8, CUDA graphs, prefix caching and seven DFlash2 draft tokens.
-The standard A800 preset is unchanged.
+The worker uses expandable allocator segments to fit graph capture within
+the runtime's fixed 85% memory limit per device. The standard A800 preset
+is unchanged.
 
 Use a Linux host with eight peer-connected A800 80 GB GPUs and a CUDA 13 driver.
 Follow the `Ultrafast-Embodied setup instructions <https://github.com/Ultrafast-Embodied/Ultrafast-Embodied/tree/582229304b28c576f6187780c3dbcff95a3f6b34/RUA#2-quick-start>`_

@@ -23,6 +23,23 @@ from contextlib import ExitStack
 from http.server import ThreadingHTTPServer
 
 
+def _prepare_peers(torch):
+    """Establish allocator peer mappings before the first graph allocation."""
+    if torch.cuda.device_count() != 8:
+        raise RuntimeError("Ultrafast Lento requires eight visible GPUs")
+    buffers = [torch.zeros(1024, device=rank) for rank in range(8)]
+    for rank, target in enumerate(buffers):
+        with torch.cuda.device(rank):
+            for peer, source in enumerate(buffers):
+                if rank == peer:
+                    continue
+                if not torch.cuda.can_device_access_peer(rank, peer):
+                    raise RuntimeError(f"GPU {rank} cannot access GPU {peer}")
+                target.copy_(source)
+    for rank in range(8):
+        torch.cuda.synchronize(rank)
+
+
 def _load_runtime(launcher, stack):
     # Adapted from Ultrafast-Embodied RUA/Lento-1.0 runtime/engine/server.py
     # (582229304b28, Apache-2.0). Use the accelerated model initialization
@@ -96,6 +113,7 @@ def main():
 
         del os.environ["LENTO_INTEGRATED"]
         server = launcher.server
+        _prepare_peers(server.torch)
         server.get_default_shm_store()
         rt = _load_runtime(launcher, stack)
         if stop.is_set():

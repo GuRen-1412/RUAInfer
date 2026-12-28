@@ -66,6 +66,9 @@ class UltrafastEngineBackend(EngineBackend):
         config_path: str | Path | None = None,
     ) -> EngineLaunchSpec:
         """Translate the fixed model contract into a worker command."""
+        # OptimizedRuntime in the pinned checkout sets this exact allocator limit.
+        if model.gpu_memory_utilization != 0.85:
+            raise ConfigError("ultrafast requires gpu_memory_utilization=0.85")
         spec = model.speculative
         if not (
             model.role == ModelRole.PLANNER
@@ -129,7 +132,6 @@ def build_endpoint_launch(
     if (
         ep.args
         or ep.python
-        or "gpu_memory_utilization" in ep.model_fields_set
         or ep.unix_socket
         or ep.enforce_eager
         or ep.quantization
@@ -153,6 +155,7 @@ def build_endpoint_launch(
         tensor_parallel_size=ep.tp,
         data_parallel_size=ep.dp,
         dtype=ep.dtype,
+        gpu_memory_utilization=ep.gpu_memory_utilization,
         max_model_len=ep.max_model_len,
         enable_prefix_caching=ep.enable_prefix_caching,
         enable_cuda_graph=ep.enable_cuda_graph,

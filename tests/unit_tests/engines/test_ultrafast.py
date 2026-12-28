@@ -15,7 +15,7 @@
 """Test the Ultrafast Lento backend without CUDA."""
 
 import sys
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -25,7 +25,7 @@ import pytest
 from ruainfer.config import build_deployment_plan, load_config
 from ruainfer.core.errors import ConfigError
 from ruainfer.engines import get_engine
-from ruainfer.engines.ultrafast.worker import _load_runtime
+from ruainfer.engines.ultrafast.worker import _load_runtime, _prepare_peers
 from ruainfer.orchestrator.launcher import StackLauncher, manifest_from_deployment_plan
 
 PRESET = Path(__file__).resolve().parents[3] / "configs/lento/a800_8gpu_ultrafast.yaml"
@@ -47,7 +47,7 @@ def test_one_worker_four_roles():
         "--segmenter-port",
         "29324",
     ]
-    assert "gpu_memory_utilization" not in worker.metadata
+    assert worker.metadata["gpu_memory_utilization"] == 0.85
     assert worker.env["CUDA_VISIBLE_DEVICES"] == "0,1,2,3,4,5,6,7"
     roles = manifest_from_deployment_plan(plan).roles
     assert roles["planner"].url == roles["observer"].url == "http://127.0.0.1:26793/v1"
@@ -67,7 +67,13 @@ def test_collision(port):
 
 
 @pytest.mark.parametrize(
-    "field,value", [("tp", 4), ("dtype", "float16"), ("max_model_len", 65536)]
+    "field,value",
+    [
+        ("tp", 4),
+        ("dtype", "float16"),
+        ("max_model_len", 65536),
+        ("gpu_memory_utilization", 0.95),
+    ],
 )
 def test_fixed_contract(field, value):
     """Refuse configurations incompatible with the compiled graphs."""
@@ -170,3 +176,21 @@ def test_engine_only_warmup_and_cleanup(monkeypatch, tmp_path, fail_warmup):
     server.Map.return_value.adapter.close.assert_called_once()
     server.Points.return_value.close.assert_called_once()
     planner.close.assert_called_once()
+
+
+def test_allocator_peer_setup():
+    """Prime all directed rank pairs before capture and reject missing links."""
+    torch = Mock()
+    torch.cuda.device_count.return_value = 8
+    torch.cuda.device.side_effect = lambda rank: nullcontext()
+    buffers = [Mock() for _ in range(8)]
+    torch.zeros.side_effect = lambda size, device: buffers[device]
+    _prepare_peers(torch)
+    for rank, target in enumerate(buffers):
+        assert [args.args[0] for args in target.copy_.call_args_list] == [
+            src for peer, src in enumerate(buffers) if peer != rank
+        ]
+    assert torch.cuda.synchronize.call_count == 8
+    torch.cuda.can_device_access_peer.return_value = False
+    with pytest.raises(RuntimeError, match="cannot access"):
+        _prepare_peers(torch)

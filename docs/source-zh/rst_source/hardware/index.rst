@@ -54,7 +54,7 @@
 -------------------------------------
 
 可选的 ``ultrafast`` 后端面向 LIBERO 双相机场景，使用 BF16、TP8、CUDA Graph、
-前缀缓存和 DFlash2，每次提出 7 个草稿 token。原有 A800 预设保持不变。
+前缀缓存和 DFlash2，每次提出 7 个草稿 token。工作进程使用可扩展显存分配，在每张卡 85% 的固定显存上限内捕获计算图。原有 A800 预设保持不变。
 
 在 Linux 主机上准备 8 张支持全互联访问的 A800 80 GB 显卡和支持 CUDA 13 的驱动。
 按照 `Ultrafast-Embodied 环境说明 <https://github.com/Ultrafast-Embodied/Ultrafast-Embodied/tree/582229304b28c576f6187780c3dbcff95a3f6b34/RUA#2-quick-start>`_

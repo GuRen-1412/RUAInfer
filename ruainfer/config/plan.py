@@ -623,8 +623,6 @@ def build_deployment_plan(
             "gpu_memory_utilization": ep.gpu_memory_utilization,
             "dtype": ep.dtype,
         }
-        if ep.backend == "ultrafast":
-            metadata.pop("gpu_memory_utilization")
         if ep.backend in ("role_worker", "ultrafast"):
             metadata["options"] = dict(ep.options)
             if ep.speculative is not None:

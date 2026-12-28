@@ -11,6 +11,7 @@ endpoints:
     gpus: [0, 1, 2, 3, 4, 5, 6, 7]
     tp: 8
     dtype: bfloat16
+    gpu_memory_utilization: 0.85
     max_model_len: 65280
     enable_prefix_caching: true
     enable_cuda_graph: true

@@ -29,6 +29,9 @@ source "$ue/scripts/env.sh"
 build=$(realpath "$VLA_STATE/current")
 export CUDA_VISIBLE_DEVICES="$devices" OMP_NUM_THREADS="$threads"
 export LENTO_RUN_CONFIG="$build/x07.json" LENTO_A800_LIB="$build/a800"
+# Avoid fragmenting the shared Molmo and Qwen device during graph capture.
+unset PYTORCH_CUDA_ALLOC_CONF
+export PYTORCH_ALLOC_CONF=expandable_segments:True
 export U="$build/ultra" RUN_OUTPUT="$build/cu13"
 export PYTHONPATH="$ROOT/runtime/engine:$VLA_CLIENT/$VLA_SITE:$ROOT/runtime/RUAInfer:$ROOT/8x-A800-80GB/kernels"
 exec "$VLA_SERVER/bin/python" -u -B "$here/worker.py" "$@"
